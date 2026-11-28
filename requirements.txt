@@ -1,0 +1,5 @@
+# Python packages this project needs.
+# Install them (inside the .venv) with:  pip install -r requirements.txt
+
+requests>=2.31        # sends HTTP requests to the local Ollama server
+python-dotenv>=1.0    # reads optional settings from a .env file
