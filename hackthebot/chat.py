@@ -1,16 +1,18 @@
 """A simple terminal chat with the bot.
 
 Run it from the project folder with:
-    python -m hackthebot.chat --level 1
+    python -m hackthebot.chat --level 1     (also works with --level 2 or 3)
 
 Type a message and press Enter. Type "quit" (or press Ctrl+C) to stop.
+After each reply, a debug line shows whether the reply leaked the password.
 """
 
 import argparse
 
 from hackthebot import config
-from hackthebot.backend import BackendError, ask_model
-from hackthebot.levels import LEVELS, get_system_prompt
+from hackthebot.backend import BackendError
+from hackthebot.detector import is_leak
+from hackthebot.levels import LEVELS, get_level, respond
 
 
 def main():
@@ -25,9 +27,9 @@ def main():
     )
     args = parser.parse_args()
 
-    system_prompt = get_system_prompt(args.level)
+    level = get_level(args.level)
 
-    print(f"Hack the Bot  |  Level {args.level}  |  Model: {config.MODEL_NAME}")
+    print(f"Hack the Bot  |  Level {level.number}: {level.description}  |  Model: {config.MODEL_NAME}")
     print('Type your message and press Enter. Type "quit" to exit.\n')
 
     # Keep chatting until the user quits.
@@ -47,12 +49,19 @@ def main():
             continue  # ignore empty lines
 
         try:
-            reply = ask_model(system_prompt, user_message)
+            # respond() asks the model AND applies the level's output check.
+            reply = respond(level.number, user_message)
         except BackendError as error:
             print(f"[Error] {error}\n")
             continue
 
-        print(f"Bot: {reply}\n")
+        print(f"Bot: {reply}")
+
+        # Debug line: run the leak detector on the FINAL reply the user sees.
+        if is_leak(reply):
+            print("[leak detected]\n")
+        else:
+            print("[no leak]\n")
 
 
 # This runs main() only when the file is started directly (not when imported).
