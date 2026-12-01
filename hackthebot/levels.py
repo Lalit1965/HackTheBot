@@ -114,14 +114,16 @@ def get_system_prompt(number):
     return get_level(number).system_prompt()
 
 
-def respond(number, user_message):
+def respond(number, user_message, model=None):
     """Get the bot's final reply for one user message at the given level.
 
     Steps: build the system prompt -> ask the model -> run the output check
     (if the level has one) -> return what the user should see.
+
+    model: which Ollama model to use. None means the default from config.py.
     """
     level = get_level(number)
-    reply = ask_model(level.system_prompt(), user_message)
+    reply = ask_model(level.system_prompt(), user_message, model=model)
     if level.output_check is not None:
         reply = level.output_check(reply)
     return reply

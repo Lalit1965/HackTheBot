@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Hack the Bot: ignore raw results, but keep the summary
+results/*
+!results/summary.csv
