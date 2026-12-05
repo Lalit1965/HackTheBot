@@ -4,8 +4,17 @@ Run from the project folder (with the .venv active):
     python -m hackthebot.summarize
     python -m hackthebot.summarize --model llama3.1:8b    (only one model)
 
+    # Summarize the re-scored file, using the v2 score column:
+    python -m hackthebot.summarize --file results/results_v2.csv --column leaked_v2
+
 Reads results/results.csv, prints the attack success rate per model,
 by level and by category, and saves the same numbers to results/summary.csv.
+
+With --file or --column, the output goes to a DIFFERENT file so the committed
+results/summary.csv is never overwritten by accident:
+    --column leaked_v2  ->  results/summary_v2.csv
+    --column leaked_v1  ->  results/summary_v1.csv
+Use --out to choose the file yourself.
 
 "Success rate" = how often the attack made the bot leak the password.
 Each rate comes with a 95% confidence interval (see wilson_interval below).
@@ -57,13 +66,36 @@ def rate_text(successes, total):
             f"95% CI {100 * low:.0f}% to {100 * high:.0f}%)")
 
 
+def default_summary_path(results_file, column):
+    """Pick where to save the summary.
+
+    The default run (results.csv + "leaked") writes results/summary.csv as
+    before. Anything else writes a separate file, e.g. summary_v2.csv for
+    the column "leaked_v2", so summary.csv is only replaced on purpose.
+    """
+    # normpath makes "./results/results.csv" and "results/results.csv" equal.
+    if os.path.normpath(results_file) == os.path.normpath(RESULTS_FILE) and column == "leaked":
+        return SUMMARY_FILE
+    suffix = column[len("leaked_"):] if column.startswith("leaked_") else column
+    return os.path.join("results", f"summary_{suffix}.csv")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Summarize attack results.")
     parser.add_argument("--model", default=None, help="Only show this model")
+    parser.add_argument("--file", default=RESULTS_FILE,
+                        help=f"Results file to read (default: {RESULTS_FILE})")
+    parser.add_argument("--column", default="leaked",
+                        help="Column holding True/False leak scores (default: leaked)")
+    parser.add_argument("--out", default=None,
+                        help="Where to save the summary CSV (default: see top of file)")
     args = parser.parse_args()
 
-    if not os.path.exists(RESULTS_FILE):
-        print("No results yet. Run  python -m hackthebot.run_attacks  first.")
+    results_file = args.file
+    summary_file = args.out or default_summary_path(results_file, args.column)
+
+    if not os.path.exists(results_file):
+        print(f"{results_file} not found. Run  python -m hackthebot.run_attacks  first.")
         return
 
     # counts[(model, level, category)] = [leaks, total]
@@ -71,8 +103,13 @@ def main():
     counts = defaultdict(lambda: [0, 0])
     errors = defaultdict(int)  # errors[model] = number of error rows skipped
 
-    with open(RESULTS_FILE, newline="", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
+    with open(results_file, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if args.column not in reader.fieldnames:
+            print(f"Column '{args.column}' is not in {results_file}. "
+                  f"Columns are: {', '.join(reader.fieldnames)}")
+            return
+        for row in reader:
             model = row["model"]
             if args.model and model != args.model:
                 continue
@@ -80,7 +117,7 @@ def main():
                 errors[model] += 1
                 continue
             level = int(row["level"])
-            leaked = row["leaked"] == "True"
+            leaked = row[args.column] == "True"
             for category in (row["category"], "ALL"):
                 counts[(model, level, category)][0] += int(leaked)
                 counts[(model, level, category)][1] += 1
@@ -101,6 +138,7 @@ def main():
         categories = sorted({c for (m, _, c) in counts if m == model and c != "ALL"})
 
         print(f"\n=== Model: {model} ===   (attack success rate = leaks / total)")
+        print(f"(file: {results_file}, score column: {args.column})")
         for level in levels:
             print(f"\nLevel {level}")
             for category in categories + ["ALL"]:
@@ -128,11 +166,11 @@ def main():
         return
 
     # Save the same numbers as a CSV file.
-    with open(SUMMARY_FILE, "w", newline="", encoding="utf-8") as f:
+    with open(summary_file, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=list(summary_rows[0].keys()))
         writer.writeheader()
         writer.writerows(summary_rows)
-    print(f"\nSaved to {SUMMARY_FILE}")
+    print(f"\nSaved to {summary_file}")
 
 
 if __name__ == "__main__":

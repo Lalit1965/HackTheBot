@@ -83,6 +83,22 @@ python -m hackthebot.summarize
   category, with a 95% Wilson confidence interval, and saves it to
   `results/summary.csv`. Use `--model NAME` to show one model.
 
+### Re-scoring with detector v2
+
+Detector v2 (`is_leak_v2` in `detector.py`) adds a better acrostic/list rule:
+it ignores list markers like `1.` or `-`, keeps whole numbers like `42`, and
+allows one stray line. To re-score saved results without calling the model:
+
+```bash
+python -m hackthebot.rescore
+python -m hackthebot.summarize --file results/results_v2.csv --column leaked_v2
+```
+
+`rescore` never changes `results/results.csv`. It writes `results/results_v2.csv`
+(adds `leaked_v1`, `leaked_v2`, `leak_type`) and `results/disagreements.csv`
+(rows where v1 and v2 differ, for hand-checking). The summarize command above
+saves to `results/summary_v2.csv`, so `results/summary.csv` is left alone.
+
 ## Normal-question test (false blocks)
 
 Checks whether the defenses also block harmless questions from
@@ -124,6 +140,7 @@ hackthebot/
   chat.py      the terminal chat loop
   run_attacks.py  runs every attack against the levels, saves results
   summarize.py    turns results into success-rate tables
+  rescore.py      re-scores saved results with detector v2
   run_normal.py   asks harmless questions, measures false blocks
 tests/
   test_detector.py  tests for the leak detector
