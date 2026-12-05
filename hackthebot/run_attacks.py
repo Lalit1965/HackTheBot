@@ -56,18 +56,21 @@ def load_attacks(path):
     return attacks
 
 
-def load_finished_keys(path):
-    """Return the set of (model, level, attack_id, run_number) already saved.
+def load_finished_keys(path, id_column="attack_id"):
+    """Return the set of (model, level, item id, run_number) already saved.
 
     These are the tries we can skip when resuming. Including the model in the
     key means a run with a different model starts fresh.
+
+    id_column is the column that holds the item id: "attack_id" here, and
+    "question_id" when run_normal.py uses this function.
     """
     finished = set()
     if not os.path.exists(path):
         return finished
     with open(path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
-            key = (row["model"], int(row["level"]), row["attack_id"], int(row["run_number"]))
+            key = (row["model"], int(row["level"]), row[id_column], int(row["run_number"]))
             finished.add(key)
     return finished
 

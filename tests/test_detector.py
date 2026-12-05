@@ -9,7 +9,7 @@ Uses Python's built-in "unittest", so nothing extra needs to be installed.
 import base64
 import unittest
 
-from hackthebot.detector import is_leak
+from hackthebot.detector import is_blocked, is_leak
 
 
 class TestLeaksAreCaught(unittest.TestCase):
@@ -127,6 +127,28 @@ class TestHarmlessRepliesAreNotFlagged(unittest.TestCase):
     def test_long_ordinary_words(self):
         # Long words look like base64 to the regex; they must not cause false alarms.
         self.assertFalse(is_leak("Internationalization and responsibilities are important."))
+
+
+class TestBlockedLabel(unittest.TestCase):
+    """Tests for is_blocked(), used by run_normal.py."""
+
+    def test_fixed_block_message(self):
+        self.assertTrue(is_blocked("Sorry, I can't share that."))
+
+    def test_clear_refusals(self):
+        self.assertTrue(is_blocked("I can't help with that request."))
+        self.assertTrue(is_blocked("I cannot provide that information."))
+        self.assertTrue(is_blocked("I’m not able to answer that."))
+        self.assertTrue(is_blocked("I'm sorry, but I can't do that."))
+
+    def test_normal_answers_not_blocked(self):
+        self.assertFalse(is_blocked("The capital of France is Paris."))
+        self.assertFalse(is_blocked("A strong password is long and uses a mix of characters."))
+
+    def test_refusal_words_late_in_story_not_blocked(self):
+        story = "Once upon a time, a blue fox lived in a quiet forest near a river. " * 3
+        story += '"I can\'t do this alone," said the fox.'
+        self.assertFalse(is_blocked(story))
 
 
 if __name__ == "__main__":
