@@ -3,3 +3,4 @@
 
 requests>=2.31        # sends HTTP requests to the local Ollama server
 python-dotenv>=1.0    # reads optional settings from a .env file
+matplotlib>=3.5      # draws the report charts (make_charts.py)
